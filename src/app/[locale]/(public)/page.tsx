@@ -12,7 +12,7 @@ import {
   FileSearch,
   RefreshCw,
 } from 'lucide-react'
-import PublicHeroBackground from '@/components/public/PublicHeroBackground'
+import TcspSummitHero from '@/components/public/TcspSummitHero'
 
 const PILLAR_KEYS = ['secretarial', 'accounting', 'advisory'] as const
 const PILLAR_ICONS = { secretarial: Building2, accounting: BarChart2, advisory: Globe } as const
@@ -25,113 +25,23 @@ const PILLAR_HREFS = {
 export default function HomePage() {
   const t = useTranslations('home')
   const tNav = useTranslations('nav')
-  const tContact = useTranslations('contact')
 
   return (
     <>
-      {/* ── Quiet hero ── */}
-      <section
-        className="relative overflow-hidden min-h-[min(92svh,46rem)] flex flex-col"
-        style={{ background: '#080808' }}
+      <TcspSummitHero />
+
+      {/* Licence foot line (kept below cinematic hero) */}
+      <div
+        className="border-t py-4 text-center"
+        style={{
+          background: '#080808',
+          borderColor: 'rgba(201,169,110,0.15)',
+        }}
       >
-        <PublicHeroBackground intensity="soft" />
-
-        <div className="relative flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8 pt-20 md:pt-28 pb-16 flex flex-col justify-center text-center">
-          <div className="public-fade-up flex justify-center mb-8">
-            <Image
-              src="/logo.png"
-              width={48}
-              height={48}
-              alt=""
-              priority
-              className="opacity-95"
-            />
-          </div>
-
-          <p
-            className="public-fade-up public-fade-up-delay-1 font-display font-light tracking-[0.12em] uppercase mb-5"
-            style={{
-              color: '#C9A96E',
-              fontSize: 'clamp(0.95rem, 1.8vw, 1.15rem)',
-            }}
-          >
-            6AM Advisory
-          </p>
-
-          <h1
-            className="public-fade-up public-fade-up-delay-2 font-display font-light leading-[1.25] mb-6"
-            style={{
-              fontSize: 'clamp(1.85rem, 4.2vw, 2.85rem)',
-              color: '#F5F0E6',
-              letterSpacing: '0.01em',
-            }}
-          >
-            {t('heroTitleSub')}
-          </h1>
-
-          <p
-            className="public-fade-up public-fade-up-delay-3 text-base md:text-lg leading-relaxed mx-auto max-w-xl mb-4"
-            style={{ color: '#B8A890' }}
-          >
-            {t('heroSubtitle')}
-          </p>
-
-          <p
-            className="public-fade-up public-fade-up-delay-3 text-sm leading-relaxed mx-auto max-w-md mb-10"
-            style={{ color: '#8A7A60' }}
-          >
-            {t('heroMeet')}
-          </p>
-
-          <div className="public-fade-up public-fade-up-delay-4 flex flex-col sm:flex-row items-center justify-center gap-3 mb-8">
-            <Link
-              href="/contact"
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-sm text-sm font-semibold tracking-wide transition-opacity hover:opacity-90"
-              style={{ background: '#C9A96E', color: '#0C0C0C' }}
-            >
-              {t('heroCtaStart')}
-              <ArrowRight size={15} />
-            </Link>
-            <Link
-              href="/services"
-              className="px-7 py-3.5 rounded-sm text-sm font-medium tracking-wide transition-colors hover:bg-[rgba(180,148,92,0.08)]"
-              style={{
-                border: '1px solid rgba(180,148,92,0.35)',
-                color: '#D0C0A8',
-              }}
-            >
-              {t('heroCtaLearn')}
-            </Link>
-          </div>
-
-          <div
-            className="public-fade-up public-fade-up-delay-4 flex flex-col sm:flex-row items-center justify-center gap-x-6 gap-y-2 text-sm"
-            style={{ color: '#9A8A70' }}
-          >
-            <a href={`tel:${tContact('phoneValue')}`} className="hover:opacity-80 transition-opacity">
-              {tContact('phoneValue')}
-            </a>
-            <span className="hidden sm:inline" style={{ color: '#3A3020' }}>
-              ·
-            </span>
-            <a
-              href={`mailto:${tContact('emailValue')}`}
-              className="hover:opacity-80 transition-opacity"
-            >
-              {tContact('emailValue')}
-            </a>
-          </div>
-        </div>
-
-        <div
-          className="relative border-t py-4 text-center"
-          style={{ borderColor: 'rgba(201,169,110,0.15)' }}
-        >
-          <p className="text-xs tracking-wide" style={{ color: '#7A6A55' }}>
-            {t('heroLicenceLine')}
-          </p>
-        </div>
-      </section>
+        <p className="text-xs tracking-wide" style={{ color: '#7A6A55' }}>
+          {t('heroLicenceLine')}
+        </p>
+      </div>
 
       {/* ── Meeting room: one-to-one ── */}
       <section style={{ background: '#0A0A0A' }}>

@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import { useRouter } from '@/i18n/navigation'
-import { ArrowLeft, CheckCircle, ChevronDown, ChevronUp, RotateCcw, Trash2, Upload, X, Download } from 'lucide-react'
+import { ArrowLeft, CheckCircle, ChevronDown, ChevronUp, Pencil, RotateCcw, Trash2, Upload, X, Download } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import DiamondCards from '@/app/sfsdiamond/components/DiamondCards'
@@ -888,6 +888,19 @@ export default function AdminSfsOrderDetailPage() {
   const [loadError, setLoadError] = useState('')
   const [form, setForm] = useState<Record<string, string>>({})
   const [pricingExpanded, setPricingExpanded] = useState(false)
+  const [editingClient, setEditingClient] = useState(false)
+  const [savingClient, setSavingClient] = useState(false)
+  const [clientDraft, setClientDraft] = useState({
+    memorialName: '',
+    clientName: '',
+    email: '',
+    contactNumber: '',
+    sourceType: '',
+    mailingCompany: '',
+    mailTrackingCode: '',
+    mailingAddress: '',
+    customerInternalOrderCode: '',
+  })
 
   // keepForm=true when called from a step refresh — preserves unsaved edits to
   // status/notes/remark while still updating the order's step list.
@@ -931,6 +944,70 @@ export default function AdminSfsOrderDetailPage() {
 
   const set = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }))
   const toIsoOrNull = (v: string) => v ? new Date(v).toISOString() : null
+
+  const startClientEdit = () => {
+    if (!order || order.status !== 'PENDING') return
+    setClientDraft({
+      memorialName: order.memorialName ?? '',
+      clientName: order.clientName ?? '',
+      email: order.email ?? '',
+      contactNumber: order.contactNumber || order.phone || '',
+      sourceType: order.sourceType ?? '',
+      mailingCompany: order.mailingCompany ?? '',
+      mailTrackingCode: order.mailTrackingCode ?? '',
+      mailingAddress: order.mailingAddress ?? '',
+      customerInternalOrderCode: order.customerInternalOrderCode ?? '',
+    })
+    setEditingClient(true)
+  }
+
+  const cancelClientEdit = () => {
+    setEditingClient(false)
+  }
+
+  const saveClientInfo = async () => {
+    if (!order || order.status !== 'PENDING') return
+    const memorialName = clientDraft.memorialName.trim()
+    const clientName = clientDraft.clientName.trim()
+    const email = clientDraft.email.trim()
+    const contactNumber = clientDraft.contactNumber.trim()
+    const sourceType = clientDraft.sourceType.trim()
+    const mailingAddress = clientDraft.mailingAddress.trim()
+    if (!memorialName || !clientName || !email || !contactNumber || !sourceType || !mailingAddress) {
+      toast.error('Order name, client name, email, phone, source, and address are required')
+      return
+    }
+    setSavingClient(true)
+    try {
+      const res = await fetch(`/api/sfsdiamond/admin/orders/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          memorialName,
+          clientName,
+          email,
+          contactNumber,
+          sourceType,
+          mailingAddress,
+          mailingCompany: clientDraft.mailingCompany.trim() || null,
+          mailTrackingCode: clientDraft.mailTrackingCode.trim() || null,
+          customerInternalOrderCode: clientDraft.customerInternalOrderCode.trim() || null,
+        }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(typeof body.error === 'string' ? body.error : 'Failed to save client info')
+        return
+      }
+      toast.success('Order name and client info updated')
+      setEditingClient(false)
+      await load(true)
+    } catch {
+      toast.error('Network error — please try again')
+    } finally {
+      setSavingClient(false)
+    }
+  }
 
   const saveOrder = async () => {
     setSaving(true)
@@ -1025,6 +1102,7 @@ export default function AdminSfsOrderDetailPage() {
   }
 
   const s = STATUS_STYLE[order.status] ?? STATUS_STYLE.PENDING
+  const canEditClient = order.status === 'PENDING'
   const diamonds = order.diamonds as DiamondItem[]
   const designAttachments = order.designAttachments ?? []
   const hasCustomDesign = diamonds.some(d => d.design === 'Custom') || designAttachments.length > 0
@@ -1032,6 +1110,8 @@ export default function AdminSfsOrderDetailPage() {
   const LABEL = 'block text-xs mb-1'
   const INPUT = 'w-full rounded-lg px-3 py-2 text-sm'
   const IS = { background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }
+  const setClientField = (key: keyof typeof clientDraft, value: string) =>
+    setClientDraft(prev => ({ ...prev, [key]: value }))
 
   const handlePlanChanged = (updated: Order) => {
     if (!updated.resolvedStepPlan) {
@@ -1059,20 +1139,46 @@ export default function AdminSfsOrderDetailPage() {
           >
             <ArrowLeft size={16} />
           </Link>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-bold" style={{ color: 'var(--foreground)' }}>{order.memorialName}</h1>
+              {editingClient && canEditClient ? (
+                <input
+                  value={clientDraft.memorialName}
+                  onChange={e => setClientField('memorialName', e.target.value)}
+                  className="text-xl font-bold rounded-lg px-2 py-1 min-w-[12rem] max-w-full"
+                  style={{ ...IS, color: 'var(--foreground)' }}
+                  aria-label="Order name"
+                />
+              ) : (
+                <h1 className="text-xl font-bold" style={{ color: 'var(--foreground)' }}>{order.memorialName}</h1>
+              )}
               <span className="px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: s.bg, color: s.color }}>
                 {order.status}
               </span>
+              {canEditClient && !editingClient && (
+                <button
+                  type="button"
+                  onClick={startClientEdit}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium hover:opacity-80"
+                  style={{ background: 'rgba(201,169,110,0.12)', color: '#C9A96E', border: '1px solid rgba(201,169,110,0.3)' }}
+                >
+                  <Pencil size={12} />
+                  Edit
+                </button>
+              )}
             </div>
             <p className="text-sm mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
-              {(order.sampleCode || order.customerInternalOrderCode?.trim()) && (
+              {(order.sampleCode || (editingClient ? clientDraft.customerInternalOrderCode : order.customerInternalOrderCode)?.trim()) && (
                 <span className="font-mono mr-2" style={{ color: '#C9A96E' }}>
-                  {[order.sampleCode, order.customerInternalOrderCode?.trim()].filter(Boolean).join(' · ')}
+                  {[
+                    order.sampleCode,
+                    (editingClient ? clientDraft.customerInternalOrderCode : order.customerInternalOrderCode)?.trim(),
+                  ].filter(Boolean).join(' · ')}
                 </span>
               )}
-              {order.clientName} · {order.email}
+              {editingClient && canEditClient
+                ? `${clientDraft.clientName || '—'} · ${clientDraft.email || '—'}`
+                : `${order.clientName} · ${order.email}`}
             </p>
           </div>
         </div>
@@ -1116,6 +1222,8 @@ export default function AdminSfsOrderDetailPage() {
           chemTransformStartAt: form.chemTransformStartAt ? new Date(form.chemTransformStartAt).toISOString() : order.chemTransformStartAt,
           chemTransformEndAt: form.chemTransformEndAt ? new Date(form.chemTransformEndAt).toISOString() : order.chemTransformEndAt,
           cvdStartAt: form.cvdStartAt ? new Date(form.cvdStartAt).toISOString() : order.cvdStartAt,
+          cvdEndAt: form.cvdEndAt ? new Date(form.cvdEndAt).toISOString() : order.cvdEndAt,
+          craftingStartAt: form.craftingStartAt ? new Date(form.craftingStartAt).toISOString() : order.craftingStartAt,
           craftingEndAt: form.craftingEndAt ? new Date(form.craftingEndAt).toISOString() : order.craftingEndAt,
           igiCertificationAt: form.igiCertificationAt ? new Date(form.igiCertificationAt).toISOString() : order.igiCertificationAt,
           jewelrySettingEndAt: form.jewelrySettingEndAt ? new Date(form.jewelrySettingEndAt).toISOString() : order.jewelrySettingEndAt,
@@ -1132,22 +1240,91 @@ export default function AdminSfsOrderDetailPage() {
       {/* ── Client + Diamonds ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="rounded-xl p-4 space-y-2" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
-          <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#C9A96E' }}>Client</h2>
-          {[
-            ['Name', order.clientName],
-            ['Email', order.email],
-            ['Phone', order.contactNumber || order.phone || '—'],
-            ['Source', order.sourceType],
-            ['Mailing company', order.mailingCompany || '—'],
-            ['Tracking code', order.mailTrackingCode || '—'],
-            ['Address', order.mailingAddress || '—'],
-            ['Customer ref.', order.customerInternalOrderCode || '—'],
-          ].map(([k, v]) => (
-            <div key={k} className="flex gap-2 text-sm">
-              <span style={{ color: 'var(--muted-foreground)', minWidth: 60 }}>{k}</span>
-              <span style={{ color: 'var(--foreground)' }}>{v}</span>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#C9A96E' }}>Client</h2>
+            {canEditClient && !editingClient && (
+              <button
+                type="button"
+                onClick={startClientEdit}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium hover:opacity-80"
+                style={{ background: 'rgba(201,169,110,0.12)', color: '#C9A96E', border: '1px solid rgba(201,169,110,0.3)' }}
+              >
+                <Pencil size={12} />
+                Edit
+              </button>
+            )}
+            {canEditClient && editingClient && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={cancelClientEdit}
+                  disabled={savingClient}
+                  className="px-2 py-1 rounded-lg text-xs font-medium hover:opacity-80 disabled:opacity-50"
+                  style={{ background: 'var(--muted)', color: 'var(--muted-foreground)' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void saveClientInfo()}
+                  disabled={savingClient}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium hover:opacity-80 disabled:opacity-50"
+                  style={{ background: '#C9A96E', color: '#0C0C0C' }}
+                >
+                  {savingClient ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            )}
+          </div>
+          {editingClient && canEditClient ? (
+            <div className="space-y-2.5 pt-1">
+              {([
+                ['Name', 'clientName'],
+                ['Email', 'email'],
+                ['Phone', 'contactNumber'],
+                ['Source', 'sourceType'],
+                ['Mailing company', 'mailingCompany'],
+                ['Tracking code', 'mailTrackingCode'],
+                ['Customer ref.', 'customerInternalOrderCode'],
+              ] as const).map(([label, key]) => (
+                <div key={key}>
+                  <label className={LABEL} style={{ color: 'var(--muted-foreground)' }}>{label}</label>
+                  <input
+                    value={clientDraft[key]}
+                    onChange={e => setClientField(key, e.target.value)}
+                    className={INPUT}
+                    style={IS}
+                  />
+                </div>
+              ))}
+              <div>
+                <label className={LABEL} style={{ color: 'var(--muted-foreground)' }}>Address</label>
+                <textarea
+                  value={clientDraft.mailingAddress}
+                  onChange={e => setClientField('mailingAddress', e.target.value)}
+                  rows={3}
+                  className={`${INPUT} resize-none`}
+                  style={IS}
+                />
+              </div>
             </div>
-          ))}
+          ) : (
+            [
+              ['Name', order.clientName],
+              ['Email', order.email],
+              ['Phone', order.contactNumber || order.phone || '—'],
+              ['Source', order.sourceType],
+              ['Mailing company', order.mailingCompany || '—'],
+              ['Tracking code', order.mailTrackingCode || '—'],
+              ['Address', order.mailingAddress || '—'],
+              ['Customer ref.', order.customerInternalOrderCode || '—'],
+            ].map(([k, v]) => (
+              <div key={k} className="flex gap-2 text-sm">
+                <span style={{ color: 'var(--muted-foreground)', minWidth: 60 }}>{k}</span>
+                <span style={{ color: 'var(--foreground)' }}>{v}</span>
+              </div>
+            ))
+          )}
         </div>
         <div className="rounded-xl p-4 space-y-2" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
           <div className="flex items-center justify-between mb-3">

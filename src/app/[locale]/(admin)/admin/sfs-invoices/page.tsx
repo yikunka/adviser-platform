@@ -4,11 +4,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { Link } from '@/i18n/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
+import { downloadJsonAsXlsx, exportFilename } from '@/lib/export/xlsx-download'
 
 type InvoiceRow = {
   id: string
@@ -37,6 +39,7 @@ export default function SfsInvoicesPage() {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   const fetchInvoices = useCallback(async () => {
     setLoading(true)
@@ -63,15 +66,65 @@ export default function SfsInvoicesPage() {
 
   const pages = Math.max(1, Math.ceil(total / 20))
 
+  async function exportExcel() {
+    setExporting(true)
+    try {
+      const params = new URLSearchParams({ export: '1' })
+      if (search) params.set('q', search)
+      if (status) params.set('status', status)
+      const res = await fetch(`/api/admin/sfs-invoices?${params}`)
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json.error ?? t('exportFailed'))
+      const rows = ((json.invoices ?? []) as InvoiceRow[]).map(inv => ({
+        [t('invoiceNumber')]: inv.invoiceNumber,
+        [t('order')]: inv.order?.memorialName ?? '',
+        'Sample Code': inv.order?.sampleCode ?? '',
+        [t('billTo')]: inv.billToName,
+        [t('issueDate')]: new Date(inv.issueDate).toLocaleDateString(),
+        [t('dueDate')]: inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : '',
+        Currency: inv.currency,
+        [t('total')]: Number(inv.total),
+        [t('status')]: t(`statuses.${inv.status}` as 'statuses.DRAFT'),
+      }))
+      if (rows.length === 0) {
+        toast.error(t('exportEmpty'))
+        return
+      }
+      await downloadJsonAsXlsx(rows, {
+        sheetName: 'Invoices',
+        filename: exportFilename('sfs-invoices', status || 'all'),
+      })
+      if (json.exportTruncated) {
+        toast.success(t('exportTruncated', { count: rows.length }))
+      } else {
+        toast.success(t('exportSuccess', { count: rows.length }))
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('exportFailed'))
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="text-2xl font-bold" style={{ color: 'var(--foreground)' }}>
           {t('title')}
         </h1>
-        <Link href="/admin/sfs-invoices/new">
-          <Button>{t('create')}</Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => void exportExcel()}
+            disabled={exporting || loading || total === 0}
+          >
+            <Download size={15} className="mr-2" />
+            {exporting ? t('exporting') : t('exportExcel')}
+          </Button>
+          <Link href="/admin/sfs-invoices/new">
+            <Button>{t('create')}</Button>
+          </Link>
+        </div>
       </div>
 
       <div className="flex gap-2 flex-wrap">

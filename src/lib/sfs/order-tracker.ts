@@ -5,7 +5,9 @@ export const SFS_TRACKER_STAGES = [
   { key: 'hk', label: 'Package arrived HK' },
   { key: 'chemical', label: 'Package arrived chemical factory' },
   { key: 'gas', label: 'Gas bottle to diamond factory' },
-  { key: 'crafting', label: 'Diamond crafting & IGI' },
+  { key: 'cvd', label: 'CVD Growth' },
+  { key: 'crafting', label: 'Diamond crafting' },
+  { key: 'igi', label: 'IGI-ING' },
   { key: 'jewelry', label: 'Jewelling' },
   { key: 'delivery', label: 'Delivery' },
 ] as const
@@ -37,6 +39,8 @@ export type SfsTrackerOrder = {
   chemTransformStartAt?: Date | string | null
   chemTransformEndAt?: Date | string | null
   cvdStartAt?: Date | string | null
+  cvdEndAt?: Date | string | null
+  craftingStartAt?: Date | string | null
   craftingEndAt?: Date | string | null
   igiCertificationAt?: Date | string | null
   jewelrySettingEndAt?: Date | string | null
@@ -67,7 +71,7 @@ function stepRecordedAt(plan: SfsStepPlan, steps: SfsTrackerStep[], phase: strin
   return asDate(phaseSteps.find(step => step.id === hit.id)?.recordedAt)
 }
 
-/** Seven production stages. Each stage is done from its own dates or completed steps. The first unfinished stage is current. */
+/** Production stages. Each stage is done from its own dates or completed steps. The first unfinished stage is current. */
 export function buildSfsOrderTracker(order: SfsTrackerOrder): SfsTrackerStage[] {
   const plan = resolveOrderStepPlan(order.stepPlan)
   const steps = order.steps
@@ -80,13 +84,24 @@ export function buildSfsOrderTracker(order: SfsTrackerOrder): SfsTrackerStage[] 
       stepRecordedAt(plan, steps, 'CHEM_TRANSFORM', 'CHEM_TRANSFORM:2'),
     ]),
     gas: earliest([
-      asDate(order.cvdStartAt),
       asDate(order.chemTransformEndAt),
       stepRecordedAt(plan, steps, 'CVD', 'CVD:1'),
     ]),
+    cvd: earliest([
+      asDate(order.cvdStartAt),
+      asDate(order.cvdEndAt),
+      stepRecordedAt(plan, steps, 'CVD', 'CVD:3'),
+      stepRecordedAt(plan, steps, 'CVD', 'CVD:4'),
+      stepRecordedAt(plan, steps, 'CVD', 'CVD:5'),
+    ]),
     crafting: earliest([
-      asDate(order.igiCertificationAt),
+      asDate(order.craftingStartAt),
       asDate(order.craftingEndAt),
+      stepRecordedAt(plan, steps, 'CRAFTING', 'CRAFTING:1'),
+      stepRecordedAt(plan, steps, 'CRAFTING', 'CRAFTING:2'),
+    ]),
+    igi: earliest([
+      asDate(order.igiCertificationAt),
       stepRecordedAt(plan, steps, 'CRAFTING', 'CRAFTING:3'),
     ]),
     jewelry: earliest([

@@ -12,7 +12,7 @@ A multi-platform back-office system operated by a licensed TCSP (Trust and Compa
 
 Admin console is at `/[locale]/admin/`. Roles: `SUPER_ADMIN`, `COMPLIANCE`, `STAFF`, `CLIENT`. Staff access is further restricted by per-menu permission keys and per-platform flags.
 
-Public Adviser site (`6amadvise.com`) positions as a **small licensed Hong Kong TCSP desk** for families and closely held enterprises — concrete situations (holding companies, succession, ongoing care), not package tiers or tech-product staging. Licence **TC010556** (AMLO Cap. 615) appears once in the hero foot line, about and footer. Primary CTA is write/call via `/contact` (Mon–Fri 09:30–17:00 or by appointment).
+Public Adviser site (`6amadvise.com`) positions as a **small licensed Hong Kong TCSP desk** for families and closely held enterprises — concrete situations (holding companies, succession, ongoing care), not package tiers or tech-product staging. The public home opens with a cinematic Summit hero (doors → tilt → parallax rain layers; CTA Enquire → `/contact`). Licence **TC010556** (AMLO Cap. 615) appears once in the hero foot line, about and footer. Primary CTA is write/call via `/contact` (Mon–Fri 09:30–17:00 or by appointment).
 
 Admin left navigation is grouped by module. Menu groups can be collapsed/expanded, and only one group stays expanded at a time; the current route's group opens automatically, including company-scoped financial sub-routes under Finance Management. The bottom utility area, including Requirements / Feedback and Logout, stays fixed within the browser viewport while admin content scrolls independently. Top-right **Day / Night** toggle switches between night (black × gold) and day (cool light gray × gold accent) UI; preference is stored in the browser.
 
@@ -309,25 +309,28 @@ Pricing for SFS Diamond products (menu: 价格管理).
 
 ### SFS Orders Admin (`/admin/sfs-orders`)
 Order lifecycle management for memorial diamond commissions.
-- List with search (client name / email / sample code) and **status filter** chips (`All` / `PENDING` / `QUOTED` / `CONFIRMED` / `COMPLETED` / `CANCELLED`); **defaults to `CONFIRMED`** when opened without `?status=`; columns: status, sample code, memorial name, client, source type, colour, diamond count, **Est. / Quoted** (catalog estimate from the submit-time pricing snapshot when present, plus staff quoted amount), creation date; orders with a Custom jewellery design show a **Custom** badge
+- List with search (client name / email / sample code) and **status filter** chips (`All` / `PENDING` / `QUOTED` / `CONFIRMED` / `COMPLETED` / `CANCELLED`); **defaults to `CONFIRMED`** when opened without `?status=`; columns: status, sample code, memorial name, client, source type, colour, diamond count, **Est. / Quoted** (catalog estimate from the submit-time pricing snapshot when present, plus staff quoted amount), creation date; orders with a Custom jewellery design show a **Custom** badge; **Export Excel** downloads all rows matching the current search/status filter (not only the current page)
+
 - Staff with permission `sfsOrders.delete` (角色管理 → 订单 → 删除) can permanently delete orders from the list or order detail; deletion removes production steps/images and custom design uploads and unlinks (does not delete) related invoices; custom design files are auth-gated (owner partner or staff); Super Admin always has this permission
 - Sample codes (`SFSB######`) are unique; generation retries on collision
 - Order detail shows the customer's self-entered internal order reference (read-only) when set; the same **client reference** is shown beside each diamond's SFS code (`SFSB…D01 · PO-…`) on diamond cards (admin + partner), and under Sample Code on the orders list
+- While status is `PENDING`, staff can **Edit** the memorial/order name and Client card fields (name, email, phone, source, mailing company, tracking code, address, customer ref.); edits are locked after the order leaves PENDING
 - Order statuses: `PENDING` → `QUOTED` → `CONFIRMED` → `COMPLETED` / `CANCELLED`
 - Custom design panel: view client-uploaded design files (images/PDF) and design notes per diamond; staff enter **Quoted amount (HKD)** and optional **Quote notes** (both visible to the client), then set status to `QUOTED`
 - Order detail also shows a read-only **Estimated pricing** panel (diamond portion, multi-diamond discount, jewellery, total) from the catalog estimate frozen when the partner submitted or last edited the order; custom jewellery stays excluded from that estimate (staff-quoted). Staff quoted amount remains separate and editable. The panel can expand to show each diamond's component calculation (carat / source / color / shape and design × metal %)
-- Production phase tracking with milestone dates. The order detail and the client's order page show a seven-stage tracker (order received, package arrived HK, chemical factory, gas bottle to the diamond factory, diamond crafting and IGI, jewelling, delivery). A stage is complete when its milestone date is set or the matching production step is recorded. Package arrived HK is stored on the order. The tracker also rolls up linked SFS invoices the same way as adviser projects: not invoiced / partly invoiced / invoiced, and unpaid / partly paid / paid. Staff can mark a sent invoice paid from the order, or open a new invoice for that order. Delivery shows a warning when issued invoices are not fully paid, but production steps stay editable
+- Production phase tracking with milestone dates. The order detail and the client's order page show a nine-stage tracker: order received → package arrived HK → chemical factory → gas bottle to diamond factory → **CVD Growth** → **Diamond crafting** → **IGI-ING** → jewelling → delivery. A stage is complete when its milestone date is set or the matching production step is recorded. Package arrived HK is stored on the order. The tracker also rolls up linked SFS invoices the same way as adviser projects: not invoiced / partly invoiced / invoiced, and unpaid / partly paid / paid. Staff can mark a sent invoice paid from the order, or open a new invoice for that order. Delivery shows a warning when issued invoices are not fully paid, but production steps stay editable
 
 ### SFS Order tracking (`/admin/sfs-order-tracker`)
-Separate admin page in the SFS Diamond menu, using the same permission as SFS orders. Lists every non-cancelled order as the same seven-stage production tracker used on the order (numbered steps, dates, invoicing and payment badges). Staff can filter by the current stage or search by sample code, memorial name, or client. Opening a tracker goes to that order. Cancelled orders are omitted.
-  1. Sample received
-  2. Chemical transformation start / end
-  3. CVD growth start / end
-  4. Crafting start / end
-  5. IGI certification
-  6. Jewellery setting start / end
-  7. Packaging
-  8. Delivery
+Separate admin page in the SFS Diamond menu, using the same permission as SFS orders. Lists every non-cancelled order as the same nine-stage production tracker used on the order (numbered steps, dates, invoicing and payment badges). Staff can filter by **order status** (`Pending` / `Quoted` / `Confirm` / `Complete`), **customer** (dropdown of linked SFS customers / client names), production stage, or search by sample code, memorial name, client, or customer internal order ref. Opening a tracker goes to that order. Cancelled orders are omitted.
+  1. Order received
+  2. Package arrived HK
+  3. Package arrived chemical factory
+  4. Gas bottle to diamond factory
+  5. CVD Growth
+  6. Diamond crafting
+  7. IGI-ING
+  8. Jewelling
+  9. Delivery
 - Edit order details, update milestone dates, add admin notes
 - Order steps: create / update / complete sub-tasks within Chemical Transformation (**12**), CVD Growth (**5** — Day-21 check removed; ends with Check Finished Diamond Status and Labeling), Crafting (**4**), and Jewelry Setting (**2**); each order has a per-order step plan (defaults to the standard predefined steps); staff with independent permission `sfsOrders.manageSteps` (角色管理 → 订单 → 管理步骤) can insert custom steps between any positions, remove predefined or custom steps, and reset a phase to defaults; completing a step links it via `planStepId`
 - Chemical Transformation phase defaults begin with **Package Received**, then **Package arrived production site**, Check Sample & Labeling, and the remaining NL00001 workflow steps (including a weight-capture step)
@@ -337,6 +340,7 @@ Separate admin page in the SFS Diamond menu, using the same permission as SFS or
 
 ### SFS Invoices Admin (`/admin/sfs-invoices`)
 - Invoices linked to SFS orders
+- List supports **Export Excel** for all invoices matching the current search/status filter
 - Statuses: `DRAFT` → `SENT` → `PAID` / `CANCELLED`
 - Auto-generated invoice numbers: 8-digit pure numeric format `YY######` (e.g. `26000001`, `26000002`), sequential within each calendar year; shown in the list table column and in the page header (top-right) on new and detail pages
 - Create from order; **DRAFT invoices are fully editable** on the detail page (bill-to, issue date, notes, line items add/remove/edit); Save changes keeps DRAFT, Mark as sent / Save & mark sent persist edits then set `SENT`; DRAFT can also be deleted; non-DRAFT invoices are read-only except status transitions; generate and download PDF

@@ -56,7 +56,7 @@ export function SfsProductionTracker({
           </span>
         </div>
       </div>
-      <ol className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-3">
         {stages.map((stage, index) => {
           const done = stage.state === 'done'
           const current = stage.state === 'current'

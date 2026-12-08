@@ -5,6 +5,7 @@ import type { SfsOrderStatus } from '@prisma/client'
 import { parseSfsOrderPricingSnapshot } from '@/lib/sfs/order-pricing-snapshot'
 
 const PAGE_SIZE = 10
+const EXPORT_MAX = 5000
 
 const STATUS_VALUES = ['PENDING', 'QUOTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const satisfies readonly SfsOrderStatus[]
 
@@ -24,6 +25,7 @@ export async function GET(req: NextRequest) {
   const q = searchParams.get('q')?.trim() ?? ''
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10))
   const status = parseStatus(searchParams.get('status'))
+  const exportAll = searchParams.get('export') === '1'
 
   const where = {
     ...(status ? { status } : {}),
@@ -39,13 +41,16 @@ export async function GET(req: NextRequest) {
       : {}),
   }
 
+  const take = exportAll ? EXPORT_MAX : PAGE_SIZE
+  const skip = exportAll ? 0 : (page - 1) * PAGE_SIZE
+
   const [orders, total] = await Promise.all([
     prisma.sfsOrder.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       include: { _count: { select: { steps: true } } },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      skip,
+      take,
     }),
     prisma.sfsOrder.count({ where }),
   ])
@@ -60,7 +65,8 @@ export async function GET(req: NextRequest) {
       }
     }),
     total,
-    page,
-    pageSize: PAGE_SIZE,
+    page: exportAll ? 1 : page,
+    pageSize: exportAll ? orders.length : PAGE_SIZE,
+    exportTruncated: exportAll && total > EXPORT_MAX,
   })
 }

@@ -3,9 +3,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { useSearchParams } from 'next/navigation'
-import { Diamond, Search, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
+import { Diamond, Download, Search, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAdminPermission } from '@/components/admin/AdminPermissionContext'
+import { downloadJsonAsXlsx, exportFilename } from '@/lib/export/xlsx-download'
 
 const STATUS_VALUES = ['PENDING', 'QUOTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const
 
@@ -69,6 +70,7 @@ export default function AdminSfsOrdersPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [status, setStatus]     = useState(() => initialStatusFromSearch(searchParams.get('status')))
   const [loading, setLoading]   = useState(true)
+  const [exporting, setExporting] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -136,10 +138,61 @@ export default function AdminSfsOrdersPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const hasFilter = Boolean(debouncedSearch || status)
 
+  async function exportExcel() {
+    setExporting(true)
+    try {
+      const params = new URLSearchParams({ export: '1' })
+      if (debouncedSearch) params.set('q', debouncedSearch)
+      if (status) params.set('status', status)
+      const res = await fetch(`/api/sfsdiamond/admin/orders?${params}`)
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(typeof data.error === 'string' ? data.error : 'Failed to export orders')
+        return
+      }
+      const rows = ((data.orders ?? []) as Order[]).map(order => ({
+        'Sample Code': order.sampleCode ?? '',
+        'Customer Ref.': order.customerInternalOrderCode?.trim() ?? '',
+        Memorial: order.memorialName,
+        Client: order.clientName,
+        Email: order.email,
+        Source: order.sourceType,
+        Color: order.color ?? '',
+        Diamonds: Array.isArray(order.diamonds) ? order.diamonds.length : 0,
+        'Estimated (HKD)': order.estimatedSubtotal ?? '',
+        'Quoted (HKD)': order.quotedAmount ?? '',
+        Steps: order._count?.steps ?? 0,
+        Status: order.status,
+        Created: new Date(order.createdAt).toLocaleDateString('en-HK', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        }),
+      }))
+      if (rows.length === 0) {
+        toast.error('No orders to export for the current filters.')
+        return
+      }
+      await downloadJsonAsXlsx(rows, {
+        sheetName: 'Orders',
+        filename: exportFilename('sfs-orders', status || 'all'),
+      })
+      if (data.exportTruncated) {
+        toast.success(`Exported first ${rows.length} orders (list truncated).`)
+      } else {
+        toast.success(`Exported ${rows.length} order${rows.length === 1 ? '' : 's'}.`)
+      }
+    } catch {
+      toast.error('Failed to export Excel')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--foreground)' }}>
             SFS Diamond Orders
@@ -148,6 +201,20 @@ export default function AdminSfsOrdersPage() {
             {total} order{total !== 1 ? 's' : ''}{status ? ` · ${status}` : ''}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => void exportExcel()}
+          disabled={exporting || loading || total === 0}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-opacity disabled:opacity-50"
+          style={{
+            background: 'rgba(201,169,110,0.12)',
+            color: '#C9A96E',
+            border: '1px solid rgba(201,169,110,0.35)',
+          }}
+        >
+          <Download size={14} />
+          {exporting ? 'Exporting…' : 'Export Excel'}
+        </button>
       </div>
 
       {/* Search + status filter */}

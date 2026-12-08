@@ -33,6 +33,9 @@ export default function PublicHeader() {
 
   const strippedPath = pathname.replace(/^\/(zh|en)/, '') || '/'
 
+  // Cinematic Summit hero owns first-screen chrome on the public home
+  if (strippedPath === '/') return null
+
   return (
     <header
       style={{

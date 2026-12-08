@@ -16,6 +16,16 @@ const updateSchema = z.object({
   customerRemark:       z.string().nullable().optional(),
   quotedAmount:         z.union([z.number().nonnegative(), z.null()]).optional(),
   quoteNotes:           z.string().nullable().optional(),
+  // Client / memorial identity — only accepted while order status is PENDING
+  memorialName:         z.string().trim().min(1).max(200).optional(),
+  clientName:           z.string().trim().min(1).max(200).optional(),
+  email:                z.string().trim().email().max(200).optional(),
+  contactNumber:        z.string().trim().min(1).max(60).optional(),
+  sourceType:           z.string().trim().min(1).max(120).optional(),
+  mailingAddress:       z.string().trim().min(1).max(500).optional(),
+  mailingCompany:       z.string().trim().max(120).nullable().optional(),
+  mailTrackingCode:     z.string().trim().max(80).nullable().optional(),
+  customerInternalOrderCode: z.string().trim().max(80).nullable().optional(),
   sampleReceivedAt:     z.string().datetime().nullable().optional(),
   packageArrivedHkAt:   z.string().datetime().nullable().optional(),
   chemTransformStartAt: z.string().datetime().nullable().optional(),
@@ -32,6 +42,18 @@ const updateSchema = z.object({
   deliveryAt:           z.string().datetime().nullable().optional(),
   deliveryDetails:      z.string().nullable().optional(),
 })
+
+const PENDING_ONLY_CLIENT_KEYS = [
+  'memorialName',
+  'clientName',
+  'email',
+  'contactNumber',
+  'sourceType',
+  'mailingAddress',
+  'mailingCompany',
+  'mailTrackingCode',
+  'customerInternalOrderCode',
+] as const
 
 function toDate(v: string | null | undefined) {
   if (v == null) return v
@@ -107,7 +129,23 @@ export async function PATCH(
     return NextResponse.json({ error: 'Invalid input', details: parsed.error.flatten() }, { status: 400 })
   }
 
-  const { status, adminNotes, customerRemark, quotedAmount, quoteNotes, ...dates } = parsed.data
+  const {
+    status,
+    adminNotes,
+    customerRemark,
+    quotedAmount,
+    quoteNotes,
+    memorialName,
+    clientName,
+    email,
+    contactNumber,
+    sourceType,
+    mailingAddress,
+    mailingCompany,
+    mailTrackingCode,
+    customerInternalOrderCode,
+    ...dates
+  } = parsed.data
 
   const existing = await prisma.sfsOrder.findUnique({
     where: { id },
@@ -121,6 +159,25 @@ export async function PATCH(
     },
   })
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+  const clientPatch = {
+    memorialName,
+    clientName,
+    email,
+    contactNumber,
+    sourceType,
+    mailingAddress,
+    mailingCompany,
+    mailTrackingCode,
+    customerInternalOrderCode,
+  }
+  const hasClientPatch = PENDING_ONLY_CLIENT_KEYS.some(key => clientPatch[key] !== undefined)
+  if (hasClientPatch && existing.status !== 'PENDING') {
+    return NextResponse.json(
+      { error: 'Order name and client details can only be edited while the order is PENDING' },
+      { status: 400 },
+    )
+  }
 
   const quoteChanged =
     quotedAmount !== undefined
@@ -145,6 +202,17 @@ export async function PATCH(
             : {}),
       }),
       ...(quoteNotes !== undefined && { quoteNotes }),
+      ...(memorialName !== undefined && { memorialName }),
+      ...(clientName !== undefined && { clientName }),
+      ...(email !== undefined && { email }),
+      ...(contactNumber !== undefined && { contactNumber }),
+      ...(sourceType !== undefined && { sourceType }),
+      ...(mailingAddress !== undefined && { mailingAddress }),
+      ...(mailingCompany !== undefined && { mailingCompany: mailingCompany || null }),
+      ...(mailTrackingCode !== undefined && { mailTrackingCode: mailTrackingCode || null }),
+      ...(customerInternalOrderCode !== undefined && {
+        customerInternalOrderCode: customerInternalOrderCode || null,
+      }),
       sampleReceivedAt:      toDate(dates.sampleReceivedAt),
       packageArrivedHkAt:    toDate(dates.packageArrivedHkAt),
       chemTransformStartAt:  toDate(dates.chemTransformStartAt),

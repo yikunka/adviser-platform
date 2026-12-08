@@ -16,6 +16,8 @@ export async function GET() {
       sampleCode: true,
       memorialName: true,
       clientName: true,
+      customerInternalOrderCode: true,
+      customerId: true,
       status: true,
       createdAt: true,
       packageArrivedHkAt: true,
@@ -23,6 +25,8 @@ export async function GET() {
       chemTransformStartAt: true,
       chemTransformEndAt: true,
       cvdStartAt: true,
+      cvdEndAt: true,
+      craftingStartAt: true,
       craftingEndAt: true,
       igiCertificationAt: true,
       jewelrySettingEndAt: true,
@@ -32,6 +36,7 @@ export async function GET() {
         select: { id: true, phase: true, stepNumber: true, particular: true, planStepId: true, recordedAt: true },
       },
       invoices: { select: { status: true } },
+      customer: { select: { id: true, name: true, company: true } },
     },
   })
 
@@ -39,11 +44,17 @@ export async function GET() {
     const stages = buildSfsOrderTracker(order)
     const current = stages.find(stage => stage.state === 'current') ?? stages[stages.length - 1]
     const billing = summarizeProjectBilling(order.invoices.map(invoice => invoice.status))
+    const customerLabel = order.customer
+      ? [order.customer.company?.trim(), order.customer.name.trim()].filter(Boolean).join(' · ') || order.clientName
+      : order.clientName
     return {
       id: order.id,
       sampleCode: order.sampleCode,
       memorialName: order.memorialName,
       clientName: order.clientName,
+      customerInternalOrderCode: order.customerInternalOrderCode,
+      customerId: order.customerId,
+      customerLabel,
       status: order.status,
       stages,
       stageKey: current.key,
@@ -57,5 +68,14 @@ export async function GET() {
 
   rows.sort((a, b) => a.stageNumber - b.stageNumber || a.memorialName.localeCompare(b.memorialName))
 
-  return NextResponse.json({ orders: rows })
+  const customers = Array.from(
+    new Map(
+      rows.map(row => {
+        const key = row.customerId ?? `client:${row.clientName}`
+        return [key, { key, label: row.customerLabel || row.clientName }] as const
+      }),
+    ).values(),
+  ).sort((a, b) => a.label.localeCompare(b.label))
+
+  return NextResponse.json({ orders: rows, customers })
 }

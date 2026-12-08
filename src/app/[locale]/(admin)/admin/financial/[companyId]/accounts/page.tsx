@@ -25,7 +25,7 @@ export default function AdminFinancialAccountsPage() {
   const [page, setPage] = useState(1)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingAccount, setEditingAccount] = useState<FinancialAccount | null>(null)
-  const pageSize = 10
+  const pageSize = 50
 
   const fetchAccounts = useCallback(async () => {
     setLoading(true)

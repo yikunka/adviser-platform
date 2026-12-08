@@ -52,7 +52,9 @@ export async function GET(req: NextRequest) {
   const status = searchParams.get('status')
   const orderId = searchParams.get('orderId')
   const page = parseInt(searchParams.get('page') ?? '1', 10)
+  const exportAll = searchParams.get('export') === '1'
   const limit = 20
+  const exportMax = 5000
   const skip = (page - 1) * limit
 
   const where = {
@@ -71,11 +73,14 @@ export async function GET(req: NextRequest) {
       : {}),
   }
 
+  const take = exportAll ? exportMax : limit
+  const querySkip = exportAll ? 0 : skip
+
   const [invoices, total] = await Promise.all([
     prisma.sfsInvoice.findMany({
       where,
-      skip,
-      take: limit,
+      skip: querySkip,
+      take,
       orderBy: { issueDate: 'desc' },
       include: {
         order: { select: { id: true, memorialName: true, sampleCode: true, clientName: true } },
@@ -85,7 +90,13 @@ export async function GET(req: NextRequest) {
     prisma.sfsInvoice.count({ where }),
   ])
 
-  return NextResponse.json({ invoices, total, page, limit })
+  return NextResponse.json({
+    invoices,
+    total,
+    page: exportAll ? 1 : page,
+    limit: exportAll ? invoices.length : limit,
+    exportTruncated: exportAll && total > exportMax,
+  })
 }
 
 export async function POST(req: NextRequest) {
